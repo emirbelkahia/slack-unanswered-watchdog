@@ -2,11 +2,6 @@
   "schemaVersion": 2,
   "kind": "app",
   "name": "slack-watchdog-app",
-  "deployment": {
-    "organizationId": "5d0038f3-3814-49e2-a3e9-f655c7de2bd2",
-    "workspaceId": "6a5799b6-7e17-427a-9eb5-f9f7e7feb79f",
-    "appId": "01a2621b-89b0-752d-a4ca-ef9d018eea4c"
-  },
   "modules": [
     {
       "type": "app",
