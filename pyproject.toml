@@ -1,0 +1,14 @@
+[project]
+name = "slack-unanswered-watchdog"
+version = "0.1.0"
+requires-python = ">=3.12,<3.15"
+dependencies = [
+    "mistralai-agents",
+    "pydantic",
+]
+
+[tool.uv]
+package = false
+
+[tool.mistralai.agents]
+entrypoint = "main:agent"
