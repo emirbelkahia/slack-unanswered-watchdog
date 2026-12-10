@@ -55,7 +55,7 @@ def _agent(credentials: CallerCredentials) -> agents.Agent:
 async def start_sweep(credentials: CallerCredentials = Depends(require_caller)) -> SweepStartResponse:
     agent = _agent(credentials)
     session = await agent.start_session()
-    state = await session.run(SWEEP_PROMPT, output_type=UnansweredReport, timeout=30)
+    state = await session.run(SWEEP_PROMPT, output_type=UnansweredReport, timeout=2)
     return SweepStartResponse(session_id=state.session_id, turn_id=state.turn_id)
 
 
@@ -70,7 +70,7 @@ async def sweep_status(
     credentials: CallerCredentials = Depends(require_caller),
 ) -> SweepStatusResponse:
     agent = _agent(credentials)
-    state = await agent.session(session_id).turn(turn_id).result()
+    state = await agent.session(session_id).turn(turn_id).result(timeout=5)
     if isinstance(state, agents.Completed):
         if isinstance(state.output, UnansweredReport):
             report = state.output
@@ -82,4 +82,6 @@ async def sweep_status(
         return SweepStatusResponse(status="completed", report=report)
     if isinstance(state, agents.Failed):
         return SweepStatusResponse(status="failed", error=state.text or "turn failed")
+    if isinstance(state, agents.Blocked):
+        return SweepStatusResponse(status="failed", error="turn blocked (approval or sign-in required)")
     return SweepStatusResponse(status="running")
