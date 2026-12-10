@@ -50,8 +50,8 @@ function SweepPage() {
 
   const poll = useCallback(async (sessionId: string, turnId: string) => {
     try {
-      const res = await fetch(`${apiBase}/api/sweep/${sessionId}/${turnId}`);
-      if (!res.ok) throw new Error(`status ${res.status}`);
+      const res = await fetch(`${apiBase}/api/v1/sweep/${sessionId}/${turnId}`);
+      if (!res.ok) { const body = await res.json().catch(() => null); throw new Error(body?.detail ?? `HTTP ${res.status}`); }
       const data = await res.json();
       if (data.status === "completed") {
         setReport(data.report);
@@ -79,8 +79,8 @@ function SweepPage() {
     setError(null);
     setReport(null);
     try {
-      const res = await fetch(`${apiBase}/api/sweep`, { method: "POST" });
-      if (!res.ok) throw new Error(`status ${res.status}`);
+      const res = await fetch(`${apiBase}/api/v1/sweep`, { method: "POST" });
+      if (!res.ok) { const body = await res.json().catch(() => null); throw new Error(body?.detail ?? `HTTP ${res.status}`); }
       const data = await res.json();
       await poll(data.session_id, data.turn_id);
     } catch (e) {

@@ -1,11 +1,11 @@
+import json
+import re
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends
 from mistralai import agents
 from pydantic import BaseModel, Field
-from utils.mistral import caller_credentials
-
-MOUNT_PATH = "/api/sweep"
+from api.routers.api.v1 import CallerCredentials, require_caller
 
 AGENT_NAME = "slack-unanswered-watchdog"
 SWEEP_PROMPT = "Sweep my unanswered Slack messages from the last 7 days and give me the full report."
@@ -43,10 +43,7 @@ class SweepStatusResponse(BaseModel):
     error: str | None = None
 
 
-def _agent() -> agents.Agent:
-    credentials = caller_credentials()
-    if credentials is None:
-        raise HTTPException(status_code=401, detail="No caller credential: sign in to run a sweep.")
+def _agent(credentials: CallerCredentials) -> agents.Agent:
     return agents.Agent.load_from(
         agent_name=AGENT_NAME,
         server_url=credentials.server_url,
@@ -55,8 +52,8 @@ def _agent() -> agents.Agent:
 
 
 @router.post("", operation_id="start_sweep", summary="Start a Slack unanswered-messages sweep")
-async def start_sweep() -> SweepStartResponse:
-    agent = _agent()
+async def start_sweep(credentials: CallerCredentials = Depends(require_caller)) -> SweepStartResponse:
+    agent = _agent(credentials)
     session = await agent.start_session()
     state = await session.run(SWEEP_PROMPT, output_type=UnansweredReport, timeout=30)
     return SweepStartResponse(session_id=state.session_id, turn_id=state.turn_id)
@@ -67,17 +64,17 @@ async def start_sweep() -> SweepStartResponse:
     operation_id="sweep_status",
     summary="Poll a sweep turn until it completes, then return the report",
 )
-async def sweep_status(session_id: str, turn_id: str) -> SweepStatusResponse:
-    agent = _agent()
+async def sweep_status(
+    session_id: str,
+    turn_id: str,
+    credentials: CallerCredentials = Depends(require_caller),
+) -> SweepStatusResponse:
+    agent = _agent(credentials)
     state = await agent.session(session_id).turn(turn_id).result()
     if isinstance(state, agents.Completed):
-        output = state.output
-        if isinstance(output, UnansweredReport):
-            report = output
+        if isinstance(state.output, UnansweredReport):
+            report = state.output
         else:
-            import json
-            import re
-
             match = re.search(r"\{.*\}", state.text, re.S)
             if not match:
                 return SweepStatusResponse(status="failed", error="Agent reply was not JSON")
